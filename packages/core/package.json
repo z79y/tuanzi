@@ -1,0 +1,19 @@
+{
+  "name": "@tuanzi/core",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/storage/node-fs-store.ts",
+    "./node/claude-code": "./src/node/claude-code-runner.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.1",
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.12"
+  }
+}

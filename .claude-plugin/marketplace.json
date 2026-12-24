@@ -1,0 +1,14 @@
+{
+  "name": "tuanzi",
+  "owner": {
+    "name": "z79y"
+  },
+  "description": "桌面宠物团子的 Claude Code 插件：编码感知、互动与首次唤醒自动环境准备",
+  "plugins": [
+    {
+      "name": "tuanzi",
+      "source": "./packages/claude-plugin",
+      "description": "让 Claude Code 感知编码活动，并在首次唤醒时自动准备桌面团子"
+    }
+  ]
+}

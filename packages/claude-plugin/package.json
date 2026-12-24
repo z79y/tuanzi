@@ -1,0 +1,21 @@
+{
+  "name": "@tuanzi/claude-plugin",
+  "version": "0.5.0",
+  "type": "module",
+  "scripts": {
+    "pretest": "npm run build",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "esbuild src/session-start.ts src/post-tool-use.ts src/stop.ts src/session-end.ts src/user-prompt-submit.ts src/mcp-server.ts src/statusline.ts src/bootstrap.ts --bundle --platform=node --format=esm --target=node18 --outdir=dist --out-extension:.js=.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@tuanzi/core": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "chat-resize",
+  "description": "REQ-010:仅聊天窗允许 setSize(语录弹层向下长个);团子窗(main)永不 resize 的架构裁决由权限兜底,不授予",
+  "windows": ["chat"],
+  "permissions": ["core:window:allow-set-size"]
+}

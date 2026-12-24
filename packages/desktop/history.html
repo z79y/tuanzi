@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>tuanzi-history</title>
+  <style>
+    /* 透明窗关键:所有层级背景透明(同 bubble/chat 窗范式) */
+    html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+    /* NOTE: 窗口尺寸两处硬编码(conf.json/history.html),改尺寸要同步改;足迹窗恒 340×480 */
+    #panel {
+      position: absolute; inset: 6px; display: flex; flex-direction: row;
+      background: rgba(255,245,243,.97); border: 3px solid #E88F83; border-radius: 16px;
+      box-shadow: 4px 5px 12px rgba(0,0,0,.18);
+      font: 13px/1.5 sans-serif; color: #4A2C2A; overflow: hidden;
+    }
+    /* 左侧足迹导航:视觉顺序与 DOM/Tab 顺序一致，选中不只依赖颜色(aria-pressed) */
+    #sidebar {
+      flex: none; width: 96px; box-sizing: border-box;
+      display: flex; flex-direction: column;
+      background: rgba(253,220,214,.62); border-right: 2px solid rgba(232,143,131,.35);
+    }
+    #brand {
+      padding: 13px 8px 10px; text-align: center; font-size: 14px; font-weight: 700;
+      border-bottom: 1px solid rgba(232,143,131,.25);
+    }
+    #history-tabs { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+    #history-tabs button {
+      min-height: 44px; width: 100%; padding: 7px 8px;
+      border: 2px solid transparent; border-radius: 10px;
+      background: transparent; color: #7A4A45; cursor: pointer;
+      font: 700 12px sans-serif; text-align: left;
+    }
+    #history-tabs button.on { background: #FDBCB4; border-color: #E88F83; color: #4A2C2A; }
+    #history-tabs button:focus-visible { outline: 2px solid #7A4A45; outline-offset: 1px; }
+    /* 右侧当前视图:标题与关闭固定在顶部，下方为唯一滚动内容区 */
+    #workspace { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    header {
+      flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      min-height: 26px; padding: 7px 9px; border-bottom: 2px solid rgba(232,143,131,.35);
+      font-weight: 700;
+    }
+    #close {
+      flex: none; width: 24px; height: 24px; border: none; border-radius: 50%; padding: 0;
+      background: none; color: #E88F83; font-size: 13px; line-height: 1; cursor: pointer;
+    }
+    #close:hover { background: rgba(232,143,131,.18); }
+    #close:focus-visible { outline: 2px solid #7A4A45; outline-offset: 1px; }
+    #list { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px; }
+    #list::-webkit-scrollbar { width: 6px; }
+    #list::-webkit-scrollbar-thumb { background: rgba(232,143,131,.4); border-radius: 3px; }
+    #empty { text-align: center; color: #B09A96; margin-top: 45%; }
+    .divider { text-align: center; color: #B09A96; font-size: 11px; margin: 10px 0 4px; }
+    .row { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0; }
+    .row.user { flex-direction: row-reverse; } /* 微信风:用户头像与气泡整体居右 */
+    .avatar {
+      flex: none; width: 22px; height: 22px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; border: 2px solid #E88F83; box-sizing: border-box;
+    }
+    .avatar.pet { background: #FDBCB4; }
+    .avatar.user { background: #fff; }
+    .col { min-width: 0; display: flex; flex-direction: column; }
+    .row.user .col { align-items: flex-end; }
+    .name { font-size: 10px; color: #B09A96; margin-bottom: 2px; }
+    .bubble {
+      max-width: 100%; padding: 6px 9px; border-radius: 12px;
+      border: 2px solid #E88F83; word-break: break-word; white-space: pre-wrap;
+      user-select: text; /* 只读 ≠ 不可选:调试要复制原文 */
+    }
+    .col .bubble { max-width: 100%; }
+    .row .col { max-width: 78%; }
+    /* 团子:粉白泡,左下角小圆角(微信的「尾巴」感);用户:主色泡,镜像 */
+    .row.pet .bubble { background: #FFF5F3; border-bottom-left-radius: 4px; }
+    .row.user .bubble { background: #FDBCB4; border-bottom-right-radius: 4px; }
+    /* 共同经历与普通聊天分视图展示;事实和短评均使用文本节点,不允许 HTML 注入 */
+    .memory-week, .memory-error, .memory-item {
+      background: #FFF8F6; border: 1px solid #F3C7C0; border-radius: 10px; padding: 8px; margin: 6px 0;
+    }
+    .memory-week b, .memory-item b { display: block; color: #7A4A45; margin-bottom: 3px; }
+    .memory-week p, .memory-item p { margin: 3px 0 0; white-space: pre-wrap; word-break: break-word; user-select: text; }
+    .memory-date { color: #B09A96; font-size: 11px; }
+    .memory-comment { color: #C96F64; }
+    .memory-error { color: #9B4B42; background: #FFF3F1; }
+    .companion-item.unlocked { border-color: #D8B75A; background: #FFFCF1; }
+    .companion-item.locked { opacity: .78; }
+    .companion-next { color: #7A4A45; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div id="panel">
+    <aside id="sidebar">
+      <div id="brand"></div>
+      <nav id="history-tabs">
+        <button type="button" id="history-tab-chat" class="on" aria-pressed="true"></button>
+        <button type="button" id="history-tab-memories" aria-pressed="false"></button>
+        <button type="button" id="history-tab-codex" aria-pressed="false"></button>
+      </nav>
+    </aside>
+    <section id="workspace">
+      <header>
+        <span id="current-view-title"></span>
+        <button id="close" title="关闭 (Esc)">✕</button>
+      </header>
+      <div id="list" aria-live="polite"></div>
+    </section>
+  </div>
+  <script type="module" src="/src/history-window.ts"></script>
+</body>
+</html>

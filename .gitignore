@@ -1,0 +1,22 @@
+node_modules/
+dist/
+# Claude Code 从 git Marketplace 安装后不执行构建；仅插件运行产物必须随仓库分发。
+!packages/claude-plugin/dist/
+!packages/claude-plugin/dist/*.mjs
+target/
+**/gen/schemas/
+*.log
+artifacts/
+.DS_Store
+
+# 隐私清理单只在旧私有仓库传递；新仓库删除 .git 后必须保持忽略。
+/PUBLIC_RELEASE_CLEANUP.local.md
+
+# 防止本地环境文件与密钥材料误提交。
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx

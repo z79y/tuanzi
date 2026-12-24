@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS verification
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Prepare Rust toolchain
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup component add rustfmt clippy
+
+      # test:all 末尾会用真实 claude CLI 严格校验插件发布结构。
+      - name: Install Claude Code CLI
+        run: npm install --global @anthropic-ai/claude-code
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run full acceptance
+        run: npm run test:all
+
+      # 插件测试会重建随仓库提交的 dist；任何差异都说明提交物与源码不一致。
+      - name: Check generated files are committed
+        run: git diff --exit-code
+
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path packages/desktop/src-tauri/Cargo.toml -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --manifest-path packages/desktop/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+
+      - name: Audit all npm dependencies
+        run: npm audit --audit-level=high
+
+      - name: Install Rust dependency auditor
+        run: cargo install cargo-audit --locked
+
+      - name: Audit Rust dependencies
+        working-directory: packages/desktop/src-tauri
+        run: cargo audit
+
+      # 当前只验证源码可生成 release 二进制；bundle.active=false，不制作或分发安装包。
+      - name: Build desktop release
+        run: npm run build

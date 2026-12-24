@@ -1,0 +1,26 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "tuanzi 默认权限:~/.tuanzi 目录读写 + 气泡/聊天/设置窗 show/hide/定位 + 窗间事件(emit/listen 在 core:default)",
+  "windows": ["main", "bubble", "chat", "settings", "history"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-close",
+    "core:window:allow-set-position",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-get-all-windows",
+    "fs:allow-read-text-file",
+    "fs:allow-read-dir",
+    "fs:allow-write-text-file",
+    "fs:allow-rename",
+    "fs:allow-mkdir",
+    "fs:allow-exists",
+    "fs:allow-remove",
+    {
+      "identifier": "fs:scope",
+      "allow": [{ "path": "$HOME/.tuanzi" }, { "path": "$HOME/.tuanzi/**" }]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>tuanzi</title>
+  <style>
+    /* 透明窗关键:所有层级背景透明,禁止选中/滚动 */
+    html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+    /* NOTE: 窗口尺寸三处硬编码(conf.json/index.html/main.ts),改尺寸要同步改(conf.json 是纯 JSON 注不了释,以这里为准);
+       团子窗恒 80×80 永不 resize/move,气泡在独立窗(bubble.html,软糖云朵样式随窗迁出) */
+    #pet { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 80px; height: 80px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="pet"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

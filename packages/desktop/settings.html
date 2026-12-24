@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>tuanzi-settings</title>
+  <style>
+    /* 透明窗关键:所有层级背景透明(同 bubble 窗范式) */
+    html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+    /* NOTE: 窗口尺寸三处硬编码(conf.json/settings.html/main.ts SETTINGS_WIN),改尺寸要同步改;
+       功能面板上线后设置窗 420×560(六张状态卡 + 原大脑设置),主窗负责定位与 show/hide */
+    /* 设置面板:软糖云朵同款 pastel 卡片(视觉属性与 bubble.html 同源) */
+    #settings {
+      position: absolute; inset: 8px; box-sizing: border-box;
+      display: grid; grid-template-columns: 72px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+      gap: 10px;
+      background: rgba(255,255,255,.97); border: 3px solid #E88F83; border-radius: 16px;
+      padding: 12px 14px; font: 12px/1.6 sans-serif; color: #4A2C2A;
+      box-shadow: 4px 5px 12px rgba(0,0,0,.18);
+    }
+    /* 标题条兼拖拽把手(无边框窗需要拖拽区;权限:core:window:allow-start-dragging) */
+    #settings-title { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #settings-title b { font-size: 13px; cursor: move; flex: 1; }
+    #settings-close {
+      border: none; border-radius: 999px; width: 24px; height: 24px;
+      background: #FFF3F1; color: #7A4A45; cursor: pointer; font: 14px/1 sans-serif;
+    }
+    #settings-close:hover { background: #FDBCB4; }
+    /* 左侧导航不随内容滚动;选中态同时使用底色、边框与字重,不只靠颜色区分。 */
+    #tabs {
+      grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: 5px;
+      box-sizing: border-box; padding: 6px 4px; border: 1px solid #F3C7C0; border-radius: 10px;
+      background: #FFF3F1;
+    }
+    #tabs button {
+      flex: 0 0 auto; width: 100%; min-height: 30px; border: 2px solid transparent; border-radius: 8px;
+      padding: 3px 2px; background: transparent; color: #7A4A45; cursor: pointer; font: 11px sans-serif;
+    }
+    #tabs button:hover { background: #FFF8F6; border-color: #F3C7C0; }
+    #tabs button.on {
+      border-color: #E88F83; background: #FDBCB4; color: #4A2C2A; font-weight: 700;
+      box-shadow: inset 3px 0 0 #C96F64;
+    }
+    #tabs button:focus-visible { outline: 2px solid #7A4A45; outline-offset: 2px; }
+    .tab-panel {
+      grid-column: 2; grid-row: 2; display: none; min-width: 0; min-height: 0;
+      overflow-y: auto; padding-right: 2px;
+    }
+    .tab-panel.on { display: flex; flex-direction: column; gap: 8px; }
+    .card { background: #FFF8F6; border: 1px solid #F3C7C0; border-radius: 12px; padding: 8px; }
+    .card-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
+    .row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+    .row.between { justify-content: space-between; }
+    #settings label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    #settings input[type='text'], #settings input[type='number'], #settings select {
+      width: 100%; box-sizing: border-box; font: 12px sans-serif;
+      border: 1px solid #E88F83; border-radius: 8px; padding: 5px 8px; outline: none;
+      background: #fff; color: #4A2C2A;
+    }
+    #settings button.mini {
+      border: 1px solid #E88F83; border-radius: 999px; padding: 3px 10px;
+      background: #fff; color: #4A2C2A; cursor: pointer; font: 11px sans-serif;
+      white-space: nowrap;
+    }
+    #settings button.mini:hover { background: #FDBCB4; }
+    #f5-list, #f6-apps, #action-order-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+    .action-row { grid-template-columns: auto minmax(0, 1fr); position: relative; border: 1px solid transparent; cursor: pointer; }
+    .action-drag-handle {
+      padding: 4px 3px; color: #B08A85; cursor: grab; touch-action: none; user-select: none;
+      font: 16px/1 sans-serif;
+    }
+    .action-drag-handle:active { cursor: grabbing; }
+    .action-row[data-dragging='true'] { z-index: 2; opacity: .78; background: #FFF; box-shadow: 3px 5px 10px rgba(0,0,0,.16); }
+    .action-row[data-drop-before='true'] { box-shadow: 0 -3px 0 #E88F83; }
+    #action-order-list[data-drop-end='true'] { box-shadow: inset 0 -3px 0 #E88F83; }
+    #settings .action-play {
+      min-width: 0; border: none; border-radius: 6px; padding: 5px 6px;
+      background: transparent; color: #4A2C2A; text-align: left; cursor: pointer; font: 12px sans-serif;
+    }
+    #settings .action-play:hover, #settings .action-play:focus-visible { background: #FFF3F1; color: #C96F64; }
+    /* F6 本机 App 选择器:嵌在功能卡里,不新开窗口 */
+    #f6-picker { display: none; margin-top: 6px; }
+    #f6-picker.on { display: block; }
+    #f6-candidates {
+      display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto;
+      margin-top: 6px;
+    }
+    .candidate-row {
+      display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px;
+      background: #fff; border: 1px solid #F3C7C0; border-radius: 8px; padding: 5px 6px;
+      text-align: left; cursor: pointer;
+    }
+    .candidate-row:disabled { opacity: .55; cursor: default; }
+    .candidate-path { color: #b08a85; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .list-row {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px;
+      background: #fff; border-radius: 8px; padding: 4px 6px;
+    }
+    /* 动态文本不能撑开网格首列，否则删除按钮会被连续字符顶出固定窗口。 */
+    .list-row > span { min-width: 0; overflow-wrap: anywhere; }
+    .app-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; }
+    /* REQ-004:当前生效大脑展示块(装配后的真实结果,不是 config 字段复读) */
+    #cur-brain-box { background: #FFF3F1; border-radius: 8px; padding: 6px 8px; }
+    #cur-brain-box b { color: #E88F83; }
+    #set-save {
+      margin-top: 2px; border: none; border-radius: 999px; padding: 6px 0;
+      background: #FDBCB4; color: #4A2C2A; font: 13px sans-serif; cursor: pointer;
+    }
+    #set-save:hover { background: #E88F83; color: #fff; }
+    .hint { color: #b08a85; font-size: 11px; }
+    .metric { color: #7A4A45; }
+    /* REQ-011:存档页复用现有卡片,不新增窗口;状态长路径允许换行 */
+    .backup-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+    .backup-box { display: none; background: #FFF3F1; border-radius: 8px; padding: 7px; margin-top: 7px; }
+    .backup-box.on { display: block; }
+    #backup-device-code { font: 700 16px/1.5 monospace; letter-spacing: 1px; text-align: center; margin: 5px 0; user-select: text; }
+    #backup-status { margin-top: 7px; overflow-wrap: anywhere; }
+    #backup-repo { margin-top: 6px; }
+    #backup-advanced { margin-top: 7px; }
+    #backup-advanced summary { cursor: pointer; color: #7A4A45; }
+    #settings button:disabled { opacity: .5; cursor: default; }
+  </style>
+</head>
+<body>
+  <div id="settings">
+    <div id="settings-title">
+      <b data-tauri-drag-region>团子面板</b>
+      <button type="button" id="settings-close" aria-label="关闭">×</button>
+    </div>
+    <nav id="tabs" aria-label="团子面板导航">
+      <button type="button" id="tab-btn-features" class="on">功能</button>
+      <button type="button" id="tab-btn-actions"></button>
+      <button type="button" id="tab-btn-brain">设置</button>
+      <button type="button" id="tab-btn-backup"></button>
+    </nav>
+
+    <section id="tab-features" class="tab-panel on">
+      <div class="card">
+        <div class="card-title">F1 久坐提醒 <label><input type="checkbox" id="f1-enabled" /> 开启</label></div>
+        <div class="row between"><span>下一次提醒</span><span class="metric" id="f1-countdown">—</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">F2 活跃终端 <button type="button" class="mini" id="f2-refresh">刷新</button></div>
+        <div class="row between"><span>当前数量</span><span class="metric" id="f2-count">未知</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">自动唤醒 <label><input type="checkbox" id="auto-wake-enabled" /> 开启</label></div>
+        <div class="hint">默认开启:打开 Claude 终端时自动叫团子上桌,多个终端同时打开也只会拉起一只。关闭后需手动 /tuanzi 唤醒。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">闲置自动退出 <label><input type="checkbox" id="auto-exit-enabled" /> 开启</label></div>
+        <div class="hint">连续 60 分钟无活跃终端且无真实互动才退出;读取异常或专注、思考、捏压中不退出。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">休假模式 <label><input type="checkbox" id="vacation-enabled" /> 开启</label></div>
+        <div class="row between"><span>当前状态</span><span class="metric" id="vacation-status">未休假</span></div>
+        <div class="hint">在线和离线都暂停三维时间衰减与饥饿告警,恢复时不补扣;喂食、抚摸、聊天和真实编码成长保持原规则,健康低于 50 仍冻结 XP。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">F3 陪我专注 <span class="metric" id="f3-status">未专注</span></div>
+        <div class="row between"><span>剩余时间</span><span class="metric" id="f3-remaining">—</span></div>
+        <div class="row">
+          <input type="number" id="f3-minutes" min="1" max="180" value="25" />
+          <button type="button" class="mini" id="f3-toggle">开始</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">F4 今天干了啥 <button type="button" class="mini" id="f4-refresh">刷新</button></div>
+        <div class="row"><span class="metric" id="f4-stats">暂无数据</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">F5 备忘录</div>
+        <div id="f5-list"></div>
+        <div class="row">
+          <input type="text" id="f5-text" placeholder="要记的事" />
+          <button type="button" class="mini" id="f5-add">记下</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">F6 快捷指令</div>
+        <div class="hint">内置:锁屏 / 睡眠 / 打开设置 / 打开记录</div>
+        <div class="row"><button type="button" class="mini" id="f6-pick">选择本机 App</button></div>
+        <div id="f6-picker">
+          <input type="text" id="f6-search" placeholder="搜索本机 App" />
+          <div class="hint" id="f6-pick-status">读取本机 App 中…</div>
+          <div id="f6-candidates"></div>
+        </div>
+        <div id="f6-apps"></div>
+        <div class="row">
+          <input type="text" id="f6-nick" placeholder="昵称,如 微信" />
+          <input type="text" id="f6-app" placeholder="macOS 应用名,如 WeChat" />
+        </div>
+        <div class="row"><button type="button" class="mini" id="f6-add">添加/更新 App</button></div>
+      </div>
+    </section>
+
+    <section id="tab-actions" class="tab-panel">
+      <div class="card">
+        <div class="card-title" id="actions-title"></div>
+        <div class="hint" id="actions-hint"></div>
+        <label class="row between" for="action-mode">
+          <span id="action-mode-label"></span>
+          <select id="action-mode"></select>
+        </label>
+      </div>
+      <div class="card">
+        <div class="card-title" id="action-order-title"></div>
+        <div id="action-order-list" role="list"></div>
+      </div>
+      <div class="card">
+        <label class="row between" for="action-test-success">
+          <span id="action-test-success-label"></span>
+          <select id="action-test-success"></select>
+        </label>
+        <label class="row between" for="action-test-failure">
+          <span id="action-test-failure-label"></span>
+          <select id="action-test-failure"></select>
+        </label>
+      </div>
+    </section>
+
+    <section id="tab-brain" class="tab-panel">
+      <div id="cur-brain-box">
+        当前大脑:<b id="cur-brain">…</b>
+        <div class="hint" id="cur-brain-reason"></div>
+      </div>
+      <select id="set-brain">
+        <option value="auto">自动嗅探(推荐:有啥用啥)</option>
+        <option value="claude-code">本机 claude CLI</option>
+        <option value="independent">OpenAI 兼容接口</option>
+        <option value="template">模板脑(离线装傻)</option>
+      </select>
+      <input type="text" id="set-baseurl" placeholder="baseURL,如 http://localhost:11434/v1" />
+      <input type="text" id="set-model" placeholder="模型名,如 qwen3" />
+      <input type="text" id="set-keyref" placeholder="API key 引用,如 env:TUANZI_LLM_API_KEY" />
+      <span class="hint">key 只存 env: 引用,真值读环境变量,不落盘</span>
+      <label><input type="checkbox" id="set-shell-trust" /> 手动命令免确认(永久豁免)</label>
+      <span class="hint">仅豁免你明确输入的命令;大脑提出的非白名单命令仍需确认;灭世命令(sudo 等)永远不放行</span>
+      <button id="set-save" type="button">保存</button>
+    </section>
+
+    <section id="tab-backup" class="tab-panel">
+      <div class="card">
+        <div class="card-title" id="backup-local-title"></div>
+        <div class="hint" id="backup-local-hint"></div>
+        <label><input type="checkbox" id="backup-include-memos" /><span id="backup-include-memos-label"></span></label>
+        <label><input type="checkbox" id="backup-include-chat" /><span id="backup-include-chat-label"></span></label>
+        <label><input type="checkbox" id="backup-include-memories" /><span id="backup-include-memories-label"></span></label>
+        <div class="hint" id="backup-privacy-hint"></div>
+        <div class="backup-actions">
+          <button type="button" class="mini" id="backup-export"></button>
+          <button type="button" class="mini" id="backup-import"></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" id="backup-github-title"></div>
+        <div class="hint" id="backup-github-hint"></div>
+        <div class="metric" id="backup-connection"></div>
+        <div class="metric" id="backup-repository-status"></div>
+        <div class="backup-actions">
+          <button type="button" class="mini" id="backup-connect"></button>
+          <button type="button" class="mini" id="backup-disconnect"></button>
+        </div>
+        <div class="backup-box" id="backup-disconnect-confirm">
+          <div class="card-title" id="backup-disconnect-confirm-title"></div>
+          <div class="hint" id="backup-disconnect-confirm-copy"></div>
+          <div class="backup-actions">
+            <button type="button" class="mini" id="backup-confirm-disconnect"></button>
+            <button type="button" class="mini" id="backup-cancel-disconnect"></button>
+          </div>
+        </div>
+        <div class="backup-box" id="backup-device">
+          <div class="hint" id="backup-device-prompt"></div>
+          <div id="backup-device-code"></div>
+          <button type="button" class="mini" id="backup-open-device"></button>
+        </div>
+        <details id="backup-advanced">
+          <summary id="backup-repository-label"></summary>
+          <input type="text" id="backup-repo" />
+        </details>
+        <div class="backup-actions">
+          <button type="button" class="mini" id="backup-github-upload" disabled></button>
+          <button type="button" class="mini" id="backup-github-download" disabled></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" id="data-title"></div>
+        <div class="row between">
+          <button type="button" class="mini" id="data-clear-chat"></button>
+          <span class="metric" id="data-clear-chat-count"></span>
+        </div>
+        <div class="hint" id="data-clear-chat-hint"></div>
+        <div class="row between">
+          <button type="button" class="mini" id="data-clear-memos"></button>
+          <span class="metric" id="data-clear-memos-count"></span>
+        </div>
+        <div class="hint" id="data-clear-memos-hint"></div>
+        <div class="row between">
+          <button type="button" class="mini" id="data-clear-memories"></button>
+          <span class="metric" id="data-clear-memories-count"></span>
+        </div>
+        <div class="hint" id="data-clear-memories-hint"></div>
+        <div class="row between">
+          <button type="button" class="mini" id="data-rehatch"></button>
+          <span class="metric" id="data-rehatch-count"></span>
+        </div>
+        <div class="hint" id="data-rehatch-hint"></div>
+      </div>
+
+      <div class="backup-box" id="data-confirm">
+        <div class="card-title" id="data-confirm-title"></div>
+        <div class="metric" id="data-confirm-copy"></div>
+        <div class="backup-actions">
+          <button type="button" class="mini" id="data-confirm-action"></button>
+          <button type="button" class="mini" id="data-cancel"></button>
+        </div>
+      </div>
+      <div class="hint" id="data-status" role="status" aria-live="polite"></div>
+
+      <div class="backup-box" id="backup-confirm">
+        <div class="card-title" id="backup-confirm-title"></div>
+        <div class="metric" id="backup-preview"></div>
+        <div class="backup-actions">
+          <button type="button" class="mini" id="backup-confirm-restore"></button>
+          <button type="button" class="mini" id="backup-cancel-restore"></button>
+        </div>
+      </div>
+      <div class="hint" id="backup-status" role="status" aria-live="polite"></div>
+    </section>
+  </div>
+  <script type="module" src="/src/settings-window.ts"></script>
+</body>
+</html>

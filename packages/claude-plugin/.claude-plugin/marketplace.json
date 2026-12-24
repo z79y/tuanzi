@@ -1,0 +1,8 @@
+{
+  "name": "tuanzi-local",
+  "owner": { "name": "z79y" },
+  "description": "团子插件本地开发 Marketplace",
+  "plugins": [
+    { "name": "tuanzi", "source": "./", "description": "🍡 桌面 AI 宠物团子的感官" }
+  ]
+}

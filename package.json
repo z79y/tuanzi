@@ -1,0 +1,17 @@
+{
+  "name": "tuanzi",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "test:all": "node scripts/acceptance.mjs",
+    "test:visual": "node --test --test-force-exit scripts/visual-image.test.mjs && node scripts/visual-e2e.mjs",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "npm run tauri dev --workspace @tuanzi/desktop",
+    "prebuild": "npm run typecheck && npm test",
+    "build": "npm run build --workspaces --if-present && npm run tauri build --workspace @tuanzi/desktop"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}

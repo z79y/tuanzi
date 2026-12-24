@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>tuanzi-bubble</title>
+  <style>
+    /* 透明窗关键:所有层级背景透明 */
+    html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+    /* 气泡「软糖云朵」(Claymorphism,方案 A,用户选定;视觉属性照抄自 index.html 原 #bubble 块与尾巴)。
+       窗B 固定布局:气泡钉左缘、尾巴 left:12/13(尖 = +20)——
+       窗B 定位由 main.ts 保证尾巴尖落团子脑袋中心,这里不感知方向;
+       文本区固定两行,长文由 bubble-player 每次移动两行,按钮行固定不动 */
+    #bubble {
+      display: none; position: absolute; left: 0; bottom: 16px;
+      width: max-content; max-width: 230px;
+      background: var(--bub-bg, #FDBCB4);
+      border: 3px solid var(--bub-border, #E88F83);
+      border-radius: 20px;
+      padding: 8px 14px; font-size: 13px; line-height: 1.5;
+      color: var(--bub-text, #4A2C2A);
+      box-shadow: inset -2px -3px 8px rgba(232,143,131,.5), 4px 5px 12px rgba(0,0,0,.18);
+      animation: pop .35s cubic-bezier(.34,1.56);
+      font-family: sans-serif;
+      white-space: normal; text-align: left;
+      pointer-events: none;
+    }
+    /* 两行文本视窗:20px×2=40px;长文只在内部移动,气泡本体与按钮不变形 */
+    #bubble-viewport {
+      display: block; height: 40px; overflow: hidden;
+    }
+    #bubble-text {
+      display: block; line-height: 20px;
+      white-space: pre-wrap; overflow-wrap: anywhere;
+      transition: transform .3s ease; will-change: transform;
+    }
+    /* REQ-006 确认按钮行:气泡体整体不挡桌面(pointer-events:none),只按钮区吃点击 */
+    #bubble-actions {
+      display: none; margin-top: 6px; gap: 8px; justify-content: flex-end;
+      pointer-events: auto;
+    }
+    #bubble-actions.on { display: flex; }
+    #bubble-actions button {
+      border: 2px solid var(--bub-border, #E88F83); border-radius: 12px;
+      padding: 2px 12px; font-size: 12px; font-family: sans-serif;
+      background: rgba(255,255,255,.85); color: var(--bub-text, #4A2C2A);
+      cursor: pointer;
+    }
+    #bubble-actions button:hover { filter: brightness(.94); }
+    /* 主按钮(确定)用描边色填实,次按钮(取消)留白——一眼分出主次 */
+    #bubble-actions button.primary { background: var(--bub-border, #E88F83); color: #fff; }
+    /* 尾巴:双三角叠出描边,尖 = 12+8 = 20(气泡盒左缘起) */
+    #bubble::after {
+      content: ''; position: absolute; bottom: -16px; left: 12px;
+      border: 8px solid transparent; border-top-color: var(--bub-border, #E88F83); border-top-width: 12px;
+    }
+    #bubble::before {
+      content: ''; position: absolute; bottom: -10px; left: 13px; z-index: 1;
+      border: 7px solid transparent; border-top-color: var(--bub-bg, #FDBCB4); border-top-width: 10px;
+    }
+    @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  </style>
+</head>
+<body>
+  <div id="bubble">
+    <div id="bubble-viewport"><span id="bubble-text"></span></div>
+    <div id="bubble-actions"></div>
+  </div>
+  <script type="module" src="/src/bubble-window.ts"></script>
+</body>
+</html>
