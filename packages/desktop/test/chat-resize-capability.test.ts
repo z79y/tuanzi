@@ -41,4 +41,14 @@ describe('REQ-010 弹层运行时前提(capabilities + hidden 语义)', () => {
     const html = readFileSync(join(__dirname, '../chat.html'), 'utf8');
     expect(html).toMatch(/#phrase-list\[hidden\]\s*\{[^}]*display:\s*none/);
   });
+
+  it('#chat 表单高度固定(否则弹层展开时 inset 拉伸把整个输入框撑成巨型药丸)', () => {
+    const html = readFileSync(join(__dirname, '../chat.html'), 'utf8');
+    const formRule = html.match(/#chat\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(formRule).not.toBe('');
+    // 表单只能钉在顶部(高 44 = 基础窗 56 - 上下各 6),禁止 bottom/inset 把它拉满全窗
+    expect(formRule).toMatch(/height:\s*44px/);
+    expect(formRule).not.toMatch(/inset:/);
+    expect(formRule).not.toMatch(/bottom:/);
+  });
 });
