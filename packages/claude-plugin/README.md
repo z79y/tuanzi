@@ -40,7 +40,20 @@ claude plugin install tuanzi@tuanzi-local
 
 ## 接入 statusline(可选)
 
-向 `~/.claude/settings.json` 顶层合并以下配置,路径替换为实际插件安装目录:
+**推荐:固定路径启动器(配一次,插件升级免改路径)。** 把 `scripts/statusline-launcher.mjs` 复制到固定位置:
+
+```bash
+mkdir -p ~/.claude/tuanzi
+cp <插件安装目录>/scripts/statusline-launcher.mjs ~/.claude/tuanzi/statusline.mjs
+```
+
+启动器每次自动解析插件缓存里版本号最高的 `statusline.mjs` 执行。向 `~/.claude/settings.json` 顶层合并:
+
+```json
+"statusLine": { "type": "command", "command": "node \"$HOME/.claude/tuanzi/statusline.mjs\"" }
+```
+
+**或者直接指向插件安装目录**(简单,但路径含版本号,插件升级后需同步修改):
 
 ```json
 "statusLine": { "type": "command", "command": "node <插件安装目录>/dist/statusline.mjs" }
